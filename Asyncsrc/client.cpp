@@ -1,8 +1,12 @@
 #include "TcpClient.hpp"
 #include <SFML/Graphics.hpp>
+#include <SFML/System/Vector2.hpp>
 #include <SFML/Window/VideoMode.hpp>
+#include <TGUI/Backend/Renderer/SFML-Graphics/CanvasSFML.hpp>
 #include <TGUI/Backend/SFML-Graphics.hpp>
+#include <TGUI/Color.hpp>
 #include <TGUI/TGUI.hpp>
+#include <TGUI/Widgets/EditBox.hpp>
 #include <exception>
 #include <functional>
 #include <iostream>
@@ -27,7 +31,31 @@ void uiThread(TcpClient &client) {
   }
 }
 
-bool runTest(tgui::BackendGui &gui) { return true; }
+void networkThread(boost::asio::io_context &io_context, TcpClient &tcpClient) {
+  auto work_guard = boost::asio::make_work_guard(io_context);
+  io_context.run();
+}
+
+bool runTest(tgui::BackendGui &gui) {
+
+  auto background = tgui::CanvasSFML::create({800, 600});
+  background->clear(tgui::Color::Black);
+  // background->setSize({"100%", "100%"});
+  gui.add(background);
+
+  auto textInputBox = tgui::EditBox::create();
+  textInputBox->setSize({"66%", "12%"});
+  textInputBox->setPosition({"16%", "70%"});
+  textInputBox->setDefaultText("Type Here->");
+  gui.add(textInputBox);
+  std::cout << "Text input box created and added" << std::endl;
+
+  return true;
+}
+
+void getUserInput(tgui::EditBox::Ptr textInput) {
+  std::cout << "Type here:" << textInput->getText() << std::endl;
+}
 
 int main(int argc, char *argv[]) {
   try {
@@ -38,21 +66,43 @@ int main(int argc, char *argv[]) {
     std::string_view hostIP{argv[1]};
     boost::asio::io_context io_context;
 
-    sf::RenderWindow window{sf::VideoMode{{800, 600}}, "Test Window"};
-
-    tgui::Gui gui{window};
-    if (runTest(gui)) {
-      gui.mainLoop();
-    }
-
-    // std::cout << "Before TcpClient is contructed\n";
     auto tcpClient = TcpClient::create(io_context, hostIP);
 
-    std::jthread uiBackground(uiThread, std::ref(*tcpClient.get()));
+    std::cout << "created network thread\n";
+    std::jthread networkBackground(networkThread, std::ref(io_context),
+                                   std::ref(*tcpClient.get()));
 
-    auto work_guard = boost::asio::make_work_guard(io_context);
-    io_context.run();
-    uiBackground.join();
+    std::cout << "created gui window" << std::endl;
+    sf::RenderWindow window{sf::VideoMode{{800, 600}}, "Chat Window"};
+
+    tgui::Gui gui{window};
+
+    auto background = tgui::CanvasSFML::create({800, 600});
+    background->clear(tgui::Color::Black);
+    background->setSize({"100%", "100%"});
+    gui.add(background);
+
+    auto textInputBox = tgui::EditBox::create();
+    textInputBox->setSize({"66%", "8%"});
+    textInputBox->setPosition({"16%", "70%"});
+    textInputBox->setDefaultText("Type Here->");
+    gui.add(textInputBox);
+
+    // Main GUI loop
+    while (true) {
+      while (const std::optional event = window.pollEvent()) {
+        gui.handleEvent(*event);
+
+        if (event->is<sf::Event::Closed>()) {
+          window.close();
+        }
+      }
+
+      gui.draw();
+      window.display();
+    }
+
+    networkBackground.join();
 
   } catch (std::exception &e) {
     std::cerr << e.what() << '\n';
