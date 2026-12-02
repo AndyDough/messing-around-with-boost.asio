@@ -98,9 +98,9 @@ void TcpConnection::handleReqMessage(sPtrVectorUC readBuffer,
   // BroadCast to all connected clients
   m_server->getAllClients();
   for (const auto &e : m_server->getAllClients()) {
-    if (this == e.get()) {
-      continue;
-    }
+    // if (this == e.get()) {
+    //   continue;
+    // }
     boost::asio::async_write(
         e->socket(),
         boost::asio::const_buffer(readBuffer->data(), header.m_length),

@@ -72,7 +72,7 @@ int main(int argc, char *argv[]) {
     tgui::Gui gui{window};
 
     auto chatBox = tgui::ChatBox::create();
-    chatBox->setSize({"95%", "80%"});
+    chatBox->setSize({"96%", "85%"});
     chatBox->setPosition({"2%", "2%"});
     chatBox->setLinesStartFromTop(true);
     chatBox->setTextSize(gv::textSize);
