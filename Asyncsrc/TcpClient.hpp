@@ -1,5 +1,6 @@
 #pragma once
 #include "messageHeader.hpp"
+#include <TGUI/Widgets/ChatBox.hpp>
 #include <boost/asio.hpp>
 #include <boost/asio/buffer.hpp>
 #include <boost/asio/completion_condition.hpp>
@@ -20,16 +21,19 @@ private:
   tcp::socket m_socket;
   boost::system::error_code ec;
   tcp::resolver m_resolver;
+  std::shared_ptr<tgui::ChatBox> m_chatBox;
 
-  TcpClient(boost::asio::io_context &io_context, std::string_view hostIP)
-      : m_IO(io_context), m_hostIP{hostIP}, m_socket{io_context},
-        m_resolver(io_context) {}
+  TcpClient(boost::asio::io_context &io_context, std::string_view hostIP,
+            std::shared_ptr<tgui::ChatBox> chatBox)
+      : m_chatBox{chatBox}, m_IO(io_context), m_hostIP{hostIP},
+        m_socket{io_context}, m_resolver(io_context) {}
 
   void start();
 
 public:
-  static std::shared_ptr<TcpClient> create(boost::asio::io_context &io_context,
-                                           std::string_view hostIP);
+  static std::shared_ptr<TcpClient>
+  create(boost::asio::io_context &io_context, std::string_view hostIP,
+         std::shared_ptr<tgui::ChatBox> chatBox);
 
   void disconnect();
 

@@ -1,4 +1,5 @@
 #include "TcpClient.hpp"
+#include "globalVars.cpp"
 #include <SFML/Graphics.hpp>
 #include <SFML/System/Vector2.hpp>
 #include <SFML/Window/VideoMode.hpp>
@@ -12,24 +13,24 @@
 #include <iostream>
 #include <thread>
 
-void uiThread(TcpClient &client) {
-  std::string msg;
-
-  while (true) {
-    std::cout << "msg (enter 0 to exit): ";
-    std::getline(std::cin, msg);
-    if (client.socket().is_open()) {
-      if (msg == "0") {
-        client.disconnect();
-        break;
-      } else {
-        client.startWrite(msg, 1);
-      }
-    } else {
-      std::cout << "Still Trying to connect to server\n";
-    }
-  }
-}
+// void uiThread(TcpClient &client) {
+//   std::string msg;
+//
+//   while (true) {
+//     std::cout << "msg (enter 0 to exit): ";
+//     std::getline(std::cin, msg);
+//     if (client.socket().is_open()) {
+//       if (msg == "0") {
+//         client.disconnect();
+//         break;
+//       } else {
+//         client.startWrite(msg, 1);
+//       }
+//     } else {
+//       std::cout << "Still Trying to connect to server\n";
+//     }
+//   }
+// }
 
 void networkThread(boost::asio::io_context &io_context, TcpClient &tcpClient) {
   auto work_guard = boost::asio::make_work_guard(io_context);
@@ -66,16 +67,21 @@ int main(int argc, char *argv[]) {
     std::string_view hostIP{argv[1]};
     boost::asio::io_context io_context;
 
-    auto tcpClient = TcpClient::create(io_context, hostIP);
+    // create UI
+    sf::RenderWindow window{sf::VideoMode{{800, 600}}, "Chat Window"};
+    tgui::Gui gui{window};
 
-    std::cout << "created network thread\n";
+    auto chatBox = tgui::ChatBox::create();
+    chatBox->setSize({"95%", "80%"});
+    chatBox->setPosition({"2%", "2%"});
+    chatBox->setLinesStartFromTop(true);
+    chatBox->setTextSize(gv::textSize);
+    gui.add(chatBox);
+
+    auto tcpClient = TcpClient::create(io_context, hostIP, chatBox);
+
     std::jthread networkBackground(networkThread, std::ref(io_context),
                                    std::ref(*tcpClient.get()));
-
-    std::cout << "created gui window" << std::endl;
-    sf::RenderWindow window{sf::VideoMode{{800, 600}}, "Chat Window"};
-
-    tgui::Gui gui{window};
 
     auto background = tgui::CanvasSFML::create({800, 600});
     background->clear(tgui::Color::Black);
@@ -83,9 +89,23 @@ int main(int argc, char *argv[]) {
     gui.add(background);
 
     auto textInputBox = tgui::EditBox::create();
-    textInputBox->setSize({"66%", "8%"});
-    textInputBox->setPosition({"16%", "70%"});
-    textInputBox->setDefaultText("Type Here->");
+    textInputBox->setSize({"96%", "8%"});
+    textInputBox->setPosition({"2%", "90%"});
+    textInputBox->setTextSize(gv::textSize);
+    textInputBox->setDefaultText("Type Here");
+    textInputBox->onReturnKeyPress(
+        [client = tcpClient, textInputBox](const tgui::String &text) {
+          if (client->socket().is_open()) {
+            if (text == "0") {
+              client->disconnect();
+            } else {
+              client->startWrite(static_cast<std::string>(text), 1);
+            }
+          } else {
+            std::cout << "Still Trying to connect to server\n";
+          }
+          textInputBox->setText("");
+        });
     gui.add(textInputBox);
 
     // Main GUI loop

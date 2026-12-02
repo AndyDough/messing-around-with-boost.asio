@@ -1,6 +1,7 @@
 #include "TcpClient.hpp"
 #include "checkError.hpp"
 #include "encode.hpp"
+#include <TGUI/Widgets/ChatBox.hpp>
 #include <netinet/tcp.h>
 
 void TcpClient::start() {
@@ -11,10 +12,10 @@ void TcpClient::start() {
 }
 
 std::shared_ptr<TcpClient>
-TcpClient::create(boost::asio::io_context &io_context,
-                  std::string_view hostIP) {
+TcpClient::create(boost::asio::io_context &io_context, std::string_view hostIP,
+                  std::shared_ptr<tgui::ChatBox> chatBox) {
   auto tcpClient =
-      std::shared_ptr<TcpClient>(new TcpClient(io_context, hostIP));
+      std::shared_ptr<TcpClient>(new TcpClient(io_context, hostIP, chatBox));
 
   tcpClient->start();
   // tcpClient->startWrite("Hey I'm connected");
@@ -104,11 +105,13 @@ void TcpClient::handleRecieveMessage(sPtrVectorUC readBuffer,
           const boost::system::error_code &ec, std::size_t bytesTransfered) {
         checkError(ec);
 
-        std::cout << "Recieved this message from Client\n";
-        for (auto e : *buffer) {
-          std::cout << std::hex << e << ' ';
-        }
-        std::cout << std::endl;
+        self->m_chatBox->addLine(
+            std::string(buffer->begin() + 8, buffer->end()));
+        // std::cout << "Recieved this message from Client\n";
+        // for (auto e : *buffer) {
+        //   std::cout << std::hex << e << ' ';
+        // }
+        // std::cout << std::endl;
       });
 
   readMessageHeader();
